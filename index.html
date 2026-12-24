@@ -3,24 +3,44 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#111214" />
     <title>Pattern Lab</title>
   </head>
   <body>
     <div id="app">
       <header class="topbar">
-        <div class="brand"><span class="brand-mark">✳</span><strong>Pattern Lab</strong><span class="version">v0.1.0</span></div>
+        <div class="brand"><span class="brand-mark">✳</span><strong>Pattern Lab</strong><span class="version">v0.2.0</span></div>
         <div class="top-actions"><span class="status-dot"></span><span id="statusText">Ready to generate</span></div>
       </header>
       <main class="workspace">
         <aside class="controls">
-          <div class="section-title">GENERATOR</div>
+          <div class="section-title">PATTERN GENERATOR</div>
           <div class="tabs" id="familyTabs">
-            <button class="tab active" data-family="random">Random</button>
+            <button class="tab active" data-family="random">All</button>
             <button class="tab" data-family="geometric">Geometric</button>
             <button class="tab" data-family="organic">Organic</button>
             <button class="tab" data-family="decorative">Decorative</button>
           </div>
-          <div class="generator-note"><span class="dice">⚄</span><div><b>Procedural generation</b><small>New geometry and combinations on every run.</small></div></div>
+          <div class="generator-note"><span class="dice">✳</span><div><b>Built from vector motifs</b><small>Generate repeat patterns, not isolated random shapes.</small></div></div>
+          <div class="control-group motif-group">
+            <label class="field-label" for="motifSelect">PATTERN STYLE
+              <select id="motifSelect">
+                <option value="auto">Surprise me · Auto</option>
+                <option value="flower">Floral rosette</option>
+                <option value="leaves">Botanical leaves</option>
+                <option value="arches">Retro arches</option>
+                <option value="diamonds">Geometric diamonds</option>
+                <option value="waves">Woven waves</option>
+                <option value="scallops">Scallop circles</option>
+                <option value="starburst">Starburst</option>
+                <option value="terrazzo">Terrazzo fragments</option>
+                <option value="chain">Interlocking chain</option>
+                <option value="grid">Architectural grid</option>
+                <option value="checker">Checkerboard</option>
+                <option value="stripes">Parallel stripes</option>
+              </select>
+            </label>
+          </div>
           <div class="control-list">
             <label>Complexity <output id="complexityOut">72%</output><input id="complexity" type="range" min="10" max="100" value="72"></label>
             <label>Density <output id="densityOut">58%</output><input id="density" type="range" min="10" max="100" value="58"></label>
@@ -36,33 +56,28 @@
             <div class="group-label">GENERATION</div>
             <label class="seed-label">Seed <input id="seedInput" placeholder="Auto-generated" autocomplete="off"><button id="randomSeed" title="New seed">↻</button></label>
             <label class="check"><input type="checkbox" id="avoidSimilar" checked> Avoid previous patterns</label>
-            <label class="check"><input type="checkbox" id="organicFlow" checked> Organic shape flow</label>
           </div>
-          <button class="primary generate" id="generateBtn">✦ Generate new pattern</button>
-          <div class="small-note">Every generation uses a fresh seed. Similarity checking compares structural fingerprints from this device's history.</div>
+          <button class="primary generate" id="generateBtn">✦ Generate pattern</button>
+          <div class="small-note">Each result is generated from a unique seed. Your recent patterns stay on this device.</div>
         </aside>
-
         <section class="preview-area">
-          <div class="preview-toolbar"><span class="seamless-pill">● Seamless tile</span><div><button id="zoomOut">−</button><span id="zoomLabel">100%</span><button id="zoomIn">+</button><button id="tileToggle" class="toggle active">Tile preview</button></div></div>
-          <div class="preview-stage">
-            <div id="patternPreview" class="pattern-preview"></div>
-          </div>
+          <div class="preview-toolbar"><span class="seamless-pill">● Seamless repeat</span><div><button id="zoomOut" aria-label="Zoom out">−</button><span id="zoomLabel">100%</span><button id="zoomIn" aria-label="Zoom in">+</button><button id="tileToggle" class="toggle active">Tile preview</button></div></div>
+          <div class="preview-stage"><div id="patternPreview" class="pattern-preview"></div></div>
           <div class="preview-footer"><span>Repeat test</span><span>Edges wrap on X and Y axes</span></div>
         </section>
-
         <aside class="right-panel">
-          <div class="section-title">SAVED PATTERNS <button class="text-button" id="clearHistory">Clear</button></div>
-          <div id="historyGrid" class="history-grid"><p class="empty">Your saved patterns will appear here.</p></div>
+          <div class="section-title">RECENT PATTERNS <button class="text-button" id="clearHistory">Clear</button></div>
+          <div id="historyGrid" class="history-grid"><p class="empty">Your generated patterns will appear here.</p></div>
           <div class="export-panel">
             <div class="section-title">EXPORT</div>
-            <label class="field-label">Format<select id="exportFormat"><option value="svg">SVG · Editable vector</option><option value="png">PNG · Preview image</option></select></label>
+            <label class="field-label">Format<select id="exportFormat"><option value="svg">SVG · Editable vector</option><option value="png">PNG · 2400 × 2400</option></select></label>
             <label class="check"><input type="checkbox" id="includeTile" checked> Export one repeat tile</label>
             <button class="primary export" id="exportBtn">↓ Export pattern</button>
-            <p class="export-note">SVG files open in Adobe Illustrator. Open the SVG and use Save As to create a native .AI file.</p>
+            <p class="export-note">SVG files are editable in Adobe Illustrator. PNG exports at 2400 × 2400 px.</p>
           </div>
         </aside>
       </main>
-      <footer class="footer"><span><i class="status-dot"></i> <span id="footerStatus">Ready</span></span><span id="seedStatus">No pattern generated</span><span>Pattern Lab · Local desktop app</span></footer>
+      <footer class="footer"><span><i class="status-dot"></i> <span id="footerStatus">Ready</span></span><span id="seedStatus">No pattern generated</span><span>Pattern Lab · Desktop app</span></footer>
     </div>
     <script type="module" src="/src/main.js"></script>
   </body>
