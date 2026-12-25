@@ -27,9 +27,10 @@
   "bundle": {
     "active": true,
     "targets": [
-      "nsis",
-      "msi",
-      "dmg"
+      "msi"
+    ],
+    "icon": [
+      "icons/icon.ico"
     ],
     "category": "GraphicsAndDesign",
     "shortDescription": "Procedural seamless vector pattern generator"
