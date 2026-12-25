@@ -1,110 +1,23 @@
 <!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#111214" />
-    <title>Pattern Lab</title>
-  </head>
-  <body>
-    <div id="app">
-      <header class="topbar">
-        <div class="brand"><span class="brand-mark">✳</span><strong>Pattern Lab</strong><span class="version">v0.2.0</span></div>
-        <div class="top-actions"><span class="status-dot"></span><span id="statusText">Ready to generate</span></div>
-      </header>
-      <main class="workspace">
-        <aside class="controls">
-          <div class="section-title">PATTERN GENERATOR</div>
-          <div class="tabs" id="familyTabs">
-            <button class="tab active" data-family="random">All</button>
-            <button class="tab" data-family="geometric">Geometric</button>
-            <button class="tab" data-family="organic">Organic</button>
-            <button class="tab" data-family="decorative">Decorative</button>
-          </div>
-          <div class="generator-note"><span class="dice">✳</span><div><b>Built from vector motifs</b><small>Generate repeat patterns, not isolated random shapes.</small></div></div>
-          <div class="control-group motif-group">
-            <label class="field-label" for="motifSelect">PATTERN STYLE
-              <select id="motifSelect">
-                <option value="auto">Surprise me · Auto</option>
-                <option value="ornamental">Ornamental tilework · Floral octagons</option>
-                <option value="hex-weave">Geometric hex weave</option>
-                <option value="flowing">Continuous flowing bands</option>
-                <option value="greek">Greek key / meander</option>
-                <option value="interlock">Interlocking curves</option>
-                <option value="quatrefoil">Quatrefoil</option>
-                <option value="wave">Woven wave</option>
-                <option value="scallop">Scallop repeat</option>
-                <option value="diamond">Nested diamond</option>
-                <option value="petal">Four-way petals</option>
-                <option value="maze">Geometric maze</option>
-                <option value="checker">Checker repeat</option>
-                <option value="arch">Arch repeat</option>
-                <option value="chain">Rounded chain</option>
-                <option value="rosette">Eight-point rosette</option>
-                <option value="flower">Floral rosette (legacy)</option>
-                <option value="leaves">Botanical leaves</option>
-                <option value="arches">Retro arches</option>
-                <option value="diamonds">Geometric diamonds</option>
-                <option value="waves">Woven waves</option>
-                <option value="scallops">Scallop circles</option>
-                <option value="starburst">Starburst</option>
-                <option value="terrazzo">Terrazzo fragments</option>
-                <option value="chain">Interlocking chain</option>
-                <option value="grid">Architectural grid</option>
-                <option value="checker">Checkerboard</option>
-                <option value="stripes">Parallel stripes</option>
-              </select>
-            </label>
-          </div>
-          <div class="control-group layout-group">
-            <label class="field-label" for="layoutSelect">COMPOSITION
-              <select id="layoutSelect">
-                <option value="auto">Connected repeat · Auto</option>
-                <option value="grid">Straight grid repeat</option>
-                <option value="half-drop">Half-drop repeat</option>
-                <option value="brick">Brick repeat</option>
-                <option value="diagonal">Diagonal repeat</option>
-              </select>
-            </label>
-          </div>
-          <div class="control-list">
-            <label>Complexity <output id="complexityOut">72%</output><input id="complexity" type="range" min="10" max="100" value="72"></label>
-            <label>Density <output id="densityOut">58%</output><input id="density" type="range" min="10" max="100" value="58"></label>
-            <label>Scale <output id="scaleOut">55%</output><input id="scale" type="range" min="15" max="100" value="55"></label>
-            <label>Variation <output id="variationOut">85%</output><input id="variation" type="range" min="0" max="100" value="85"></label>
-          </div>
-          <div class="control-group">
-            <div class="group-label">COLOR MODE</div>
-            <div class="segmented"><button class="selected" data-colors="bw">B&W</button><button data-colors="two">Two color</button><button data-colors="custom">Custom</button></div>
-            <div class="swatches"><label>Background <input type="color" id="bgColor" value="#111111"></label><label>Shapes <input type="color" id="fgColor" value="#f4f1eb"></label></div>
-          </div>
-          <div class="control-group">
-            <div class="group-label">GENERATION</div>
-            <label class="seed-label">Seed <input id="seedInput" placeholder="Auto-generated" autocomplete="off"><button id="randomSeed" title="New seed">↻</button></label>
-            <label class="check"><input type="checkbox" id="avoidSimilar" checked> Avoid previous patterns</label>
-          </div>
-          <button class="primary generate" id="generateBtn">✦ Generate pattern</button>
-          <div class="small-note">Each result is generated from a unique seed. Your recent patterns stay on this device.</div>
-        </aside>
-        <section class="preview-area">
-          <div class="preview-toolbar"><span class="seamless-pill">● Seamless repeat</span><div><button id="zoomOut" aria-label="Zoom out">−</button><span id="zoomLabel">100%</span><button id="zoomIn" aria-label="Zoom in">+</button><button id="tileToggle" class="toggle active">Tile preview</button></div></div>
-          <div class="preview-stage"><div id="patternPreview" class="pattern-preview"></div></div>
-          <div class="preview-footer"><span>Repeat test</span><span>Edges wrap on X and Y axes</span></div>
-        </section>
-        <aside class="right-panel">
-          <div class="section-title">RECENT PATTERNS <button class="text-button" id="clearHistory">Clear</button></div>
-          <div id="historyGrid" class="history-grid"><p class="empty">Your generated patterns will appear here.</p></div>
-          <div class="export-panel">
-            <div class="section-title">EXPORT</div>
-            <label class="field-label">Format<select id="exportFormat"><option value="svg">SVG · Editable vector</option><option value="png">PNG · 2400 × 2400</option></select></label>
-            <label class="check"><input type="checkbox" id="includeTile" checked> Export one repeat tile</label>
-            <button class="primary export" id="exportBtn">↓ Export pattern</button>
-            <p class="export-note">SVG files are editable in Adobe Illustrator. PNG exports at 2400 × 2400 px.</p>
-          </div>
-        </aside>
-      </main>
-      <footer class="footer"><span><i class="status-dot"></i> <span id="footerStatus">Ready</span></span><span id="seedStatus">No pattern generated</span><span>Pattern Lab · Desktop app</span></footer>
-    </div>
-    <script type="module" src="/src/main.js"></script>
-  </body>
-</html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><meta name="theme-color" content="#111214"/><title>Pattern Lab</title></head>
+<body><div id="app">
+<header class="topbar"><div class="brand"><span class="brand-mark">✳</span><strong>Pattern Lab</strong><span class="version">v0.3.0</span></div><div class="top-actions"><span class="status-dot"></span><span id="statusText">Ready to generate</span></div></header>
+<main class="workspace">
+<aside class="controls">
+<div class="section-title">PATTERN GENERATOR</div>
+<div class="tabs"><button class="tab active" data-family="random">All</button><button class="tab" data-family="geometric">Geometric</button><button class="tab" data-family="organic">Organic</button><button class="tab" data-family="decorative">Decorative</button></div>
+<div class="generator-note"><span class="dice">✳</span><div><b>Build a seamless repeat</b><small>Motifs are designed as a repeat tile, then tiled across the preview.</small></div></div>
+<div class="control-group"><label class="field-label" for="motifSelect">PATTERN STYLE<select id="motifSelect"><option value="auto">Surprise me · Auto</option><option value="ornamental">Ornamental floral tile</option><option value="hex-weave">Connected hex weave</option><option value="flowing">Continuous flowing bands</option></select></label></div>
+<div class="control-group"><label class="field-label" for="layoutSelect">COMPOSITION<select id="layoutSelect"><option value="grid">Straight grid repeat</option><option value="half-drop">Half-drop repeat</option><option value="brick">Brick repeat</option></select></label></div>
+<div class="control-list">
+<label>Pattern scale <output id="scaleOut">65%</output><input id="scale" type="range" min="25" max="100" value="65"/></label>
+<label>Line thickness <output id="thicknessOut">50%</output><input id="thickness" type="range" min="10" max="100" value="50"/></label>
+</div>
+<div class="control-group"><div class="group-label">COLOR MODE</div><div class="segmented"><button class="selected" data-colors="bw">B&W</button><button data-colors="two">Two color</button><button data-colors="custom">Custom</button></div><div class="swatches"><label>Background <input type="color" id="bgColor" value="#111111"/></label><label>Shapes <input type="color" id="fgColor" value="#f4f1eb"/></label></div></div>
+<div class="control-group"><div class="group-label">GENERATION</div><label class="seed-label">Seed <input id="seedInput" placeholder="Auto-generated" autocomplete="off"/><button id="randomSeed" title="New seed">↻</button></label><label class="check"><input type="checkbox" id="avoidSimilar" checked/> Avoid previous patterns</label></div>
+<button class="primary generate" id="generateBtn">✦ Generate pattern</button><div class="small-note">Each click generates a new repeat variation. Use the seed to reproduce a result.</div>
+</aside>
+<section class="preview-area"><div class="preview-toolbar"><span class="seamless-pill">● Seamless repeat</span><div><button id="zoomOut" aria-label="Zoom out">−</button><span id="zoomLabel">100%</span><button id="zoomIn" aria-label="Zoom in">+</button><button id="tileToggle" class="toggle active">Tile preview</button></div></div><div class="preview-stage"><div id="patternPreview" class="pattern-preview"></div></div><div class="preview-footer"><span>Repeat test · multiple tiles</span><span>Tile edges wrap on X and Y axes</span></div></section>
+<aside class="right-panel"><div class="section-title">RECENT PATTERNS <button class="text-button" id="clearHistory">Clear</button></div><div id="historyGrid" class="history-grid"><p class="empty">Your generated patterns will appear here.</p></div><div class="export-panel"><div class="section-title">EXPORT</div><label class="field-label">Format<select id="exportFormat"><option value="svg">SVG · Editable vector</option><option value="png">PNG · 2400 × 2400</option></select></label><label class="check"><input type="checkbox" id="includeTile" checked/> Export one repeat tile</label><button class="primary export" id="exportBtn">↓ Export pattern</button><p class="export-note">Export opens a Save As dialog so you can choose the folder and filename.</p></div></aside>
+</main><footer class="footer"><span><i class="status-dot"></i> <span id="footerStatus">Ready</span></span><span id="seedStatus">No pattern generated</span><span>Pattern Lab · Desktop app</span></footer>
+</div><script type="module" src="/src/main.js"></script></body></html>
