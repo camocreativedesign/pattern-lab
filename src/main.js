@@ -7,9 +7,29 @@ let family = "random";
 let colorMode = "bw";
 let zoom = 1;
 let tileMode = true;
-const HISTORY_KEY = "pattern-lab-history-v2";
-const readHistory = () => { try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); } catch { return []; } };
-const writeHistory = (items) => localStorage.setItem(HISTORY_KEY, JSON.stringify(items.slice(0,100)));
+let memoryHistory = [];
+const HISTORY_KEY = "pattern-lab-history-v3";
+const HISTORY_LIMIT = 10;
+
+function readHistory() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+    return Array.isArray(stored) ? stored.filter(item => item && typeof item.svg === "string") : [];
+  } catch {
+    return memoryHistory;
+  }
+}
+function writeHistory(items) {
+  memoryHistory = items.slice(0, HISTORY_LIMIT);
+  // Storage is optional: a quota/security error must never block pattern generation.
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(memoryHistory));
+  } catch (error) {
+    let reduced = memoryHistory.slice(0, 4);
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(reduced)); memoryHistory = reduced; }
+    catch { console.warn("Pattern history could not be saved; generation remains available.", error); }
+  }
+}
 
 function settings() {
   return {
@@ -34,37 +54,56 @@ function renderHistory() {
   const grid = $("historyGrid"), items = readHistory();
   if (!items.length) { grid.innerHTML = '<p class="empty">Your generated patterns will appear here.</p>'; return; }
   grid.innerHTML = "";
-  items.slice(0,12).forEach(item => {
+  items.slice(0, 12).forEach(item => {
     const b = document.createElement("button");
     b.className = "history-item";
     b.title = `${item.motif || "Pattern"} · Seed ${item.seed}`;
     b.style.backgroundImage = `url("data:image/svg+xml,${encodeURIComponent(item.svg)}")`;
-    b.onclick = () => { current = item; renderPreview(); $("seedInput").value = item.seed; setStatus(`Loaded saved pattern · ${item.seed}`); };
+    b.onclick = () => {
+      current = item; renderPreview(); $("seedInput").value = item.seed;
+      $("seedStatus").textContent = `${item.motif || "Pattern"} · Seed: ${item.seed}`;
+      setStatus(`Loaded saved pattern · ${item.seed}`);
+    };
     grid.appendChild(b);
   });
 }
-function setStatus(message) {
+function setStatus(message, error = false) {
   $("statusText").textContent = message;
   $("footerStatus").textContent = message;
+  $("statusText").style.color = error ? "#ff8d8d" : "";
+  $("footerStatus").style.color = error ? "#ff8d8d" : "";
 }
 function generate() {
-  const avoid = $("avoidSimilar").checked;
-  let seed = $("seedInput").value.trim() || newSeed();
-  const history = readHistory();
-  let result, attempts = 0;
-  do {
-    result = generatePattern(seed, settings(), family, $("bgColor").value, $("fgColor").value);
-    attempts++;
-    if (!avoid || !history.some(h => h.fingerprint === result.fingerprint)) break;
-    seed = newSeed();
-  } while (attempts < 100);
-  $("seedInput").value = seed;
-  current = result;
-  const next = [result, ...history.filter(h => h.fingerprint !== result.fingerprint)].slice(0,100);
-  writeHistory(next);
-  renderPreview(); renderHistory();
-  $("seedStatus").textContent = `${result.motif} · Seed: ${seed}${attempts > 1 ? ` · ${attempts-1} repeat(s) avoided` : ""}`;
-  setStatus("Pattern generated");
+  const button = $("generateBtn");
+  button.disabled = true;
+  button.textContent = "Generating…";
+  try {
+    const avoid = $("avoidSimilar").checked;
+    const history = readHistory();
+    let seed = $("seedInput").value.trim() || newSeed();
+    let result, attempts = 0;
+    do {
+      result = generatePattern(seed, settings(), family, $("bgColor").value, $("fgColor").value);
+      attempts++;
+      if (!avoid || !history.some(h => h.fingerprint === result.fingerprint)) break;
+      seed = newSeed();
+    } while (attempts < 30);
+
+    $("seedInput").value = seed;
+    current = result;
+    const next = [result, ...history.filter(h => h.fingerprint !== result.fingerprint)].slice(0, HISTORY_LIMIT);
+    writeHistory(next);
+    renderPreview();
+    renderHistory();
+    $("seedStatus").textContent = `${result.motif} · Seed: ${seed}${attempts > 1 ? ` · ${attempts-1} repeat(s) avoided` : ""}`;
+    setStatus("Pattern generated");
+  } catch (error) {
+    console.error("Pattern generation failed:", error);
+    setStatus(`Generation failed: ${error?.message || "unknown error"}`, true);
+  } finally {
+    button.disabled = false;
+    button.textContent = "✦ Generate pattern";
+  }
 }
 function download(name, blob) {
   const url = URL.createObjectURL(blob), a = document.createElement("a");
@@ -73,6 +112,7 @@ function download(name, blob) {
 }
 function exportPattern() {
   if (!current) generate();
+  if (!current) return;
   const format = $("exportFormat").value;
   const safeSeed = String(current.seed).replace(/[^a-z0-9_-]/gi,"-");
   if (format === "svg") {
@@ -83,15 +123,15 @@ function exportPattern() {
   img.onload = () => {
     const canvas = document.createElement("canvas"); canvas.width = 2400; canvas.height = 2400;
     const ctx = canvas.getContext("2d");
-    if (!ctx) { URL.revokeObjectURL(url); setStatus("PNG export failed: canvas unavailable"); return; }
+    if (!ctx) { URL.revokeObjectURL(url); setStatus("PNG export failed: canvas unavailable", true); return; }
     ctx.drawImage(img,0,0,2400,2400);
     canvas.toBlob(blob => {
       if (blob) download(`pattern-${current.motif || "design"}-${safeSeed}.png`,blob);
-      else setStatus("PNG export failed");
+      else setStatus("PNG export failed", true);
       URL.revokeObjectURL(url);
     },"image/png");
   };
-  img.onerror = () => { URL.revokeObjectURL(url); setStatus("PNG export failed"); };
+  img.onerror = () => { URL.revokeObjectURL(url); setStatus("PNG export failed", true); };
   img.src = url;
 }
 document.querySelectorAll("input[type=range]").forEach(el => {
@@ -116,6 +156,13 @@ $("exportBtn").onclick = exportPattern;
 $("zoomIn").onclick = () => { zoom = Math.min(2, zoom+.1); renderPreview(); };
 $("zoomOut").onclick = () => { zoom = Math.max(.3, zoom-.1); renderPreview(); };
 $("tileToggle").onclick = () => { tileMode = !tileMode; $("tileToggle").classList.toggle("active",tileMode); renderPreview(); };
-$("clearHistory").onclick = () => { if(confirm("Clear generated pattern history on this device?")) { writeHistory([]); renderHistory(); } };
+$("clearHistory").onclick = () => {
+  if (confirm("Clear generated pattern history on this device?")) {
+    memoryHistory = [];
+    try { localStorage.removeItem(HISTORY_KEY); localStorage.removeItem("pattern-lab-history-v2"); } catch {}
+    renderHistory();
+  }
+};
 ["complexity","density","scale","variation","bgColor","fgColor"].forEach(id => $(id).addEventListener("change", generate));
-generate(); renderHistory();
+generate();
+renderHistory();
