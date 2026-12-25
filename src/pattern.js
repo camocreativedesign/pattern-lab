@@ -114,74 +114,113 @@ function motifMarkup(r, type, x, y, size, color, secondary, complexity) {
   return group(`<polygon points="${polygon(0,0,s,sides,range(r,0,6))}" fill="${color}"/><polygon points="${polygon(0,0,s*.48,sides,range(r,0,6))}" fill="${secondary}"/>`);
 }
 
+// Generate a single repeat unit and tile it mathematically in both directions.
+// Each motif is confined to its own cell; no random scatter or cell collisions.
 export function generatePattern(seed, settings, family, bg, fg) {
   const r = mulberry32(hashSeed(seed));
-  const familyStyles = {
-    random: ["flower","leaves","arches","diamonds","waves","scallops","starburst","terrazzo","chain","grid","checker","stripes"],
-    geometric: ["diamonds","arches","grid","checker","starburst","scallops","chain","stripes"],
-    organic: ["flower","leaves","waves","scallops","terrazzo"],
-    decorative: ["flower","leaves","arches","starburst","chain","diamonds"]
+  const styles = {
+    random: ["greek","interlock","quatrefoil","wave","scallop","diamond","petal","maze","checker","arch","chain","rosette"],
+    geometric: ["greek","diamond","maze","checker","arch","chain"],
+    organic: ["interlock","quatrefoil","wave","scallop","petal","rosette"],
+    decorative: ["greek","quatrefoil","diamond","petal","maze","rosette"]
   };
-  const available = familyStyles[family] || familyStyles.random;
+  const available = styles[family] || styles.random;
   const requested = settings.motif || "auto";
-  const type = requested === "auto" ? pick(r, available) : requested;
+  const motif = requested === "auto" ? pick(r, available) : requested;
   const density = Math.max(10, Math.min(100, Number(settings.density) || 50)) / 100;
-  const scale = Math.max(15, Math.min(100, Number(settings.scale) || 50)) / 100;
+  const scale = Math.max(15, Math.min(100, Number(settings.scale) || 55)) / 100;
   const complexity = Math.max(10, Math.min(100, Number(settings.complexity) || 50));
   const variation = Math.max(0, Math.min(100, Number(settings.variation) || 0)) / 100;
-  const layout = settings.layout && settings.layout !== "auto" ? settings.layout : pick(r, ["tossed","grid","diagonal","rows","medallion","bands"]);
-  const count = Math.round(8 + density * 46);
-  const secondary = settings.colorMode === "bw" ? bg : (settings.accent || "#7560ff");
-  const baseSize = 16 + scale * 48;
-  const shapes = [];
-  const cols = Math.max(2, Math.ceil(Math.sqrt(count * (TILE / 600))));
-  const rows = Math.ceil(count / cols);
-  const cellW = TILE / cols, cellH = TILE / rows;
+  const cols = Math.max(3, Math.min(10, Math.round(3 + density * 7)));
+  const cell = TILE / cols;
+  const size = cell * (0.48 + scale * 0.43);
+  const stroke = Math.max(1.5, cell * (0.025 + complexity / 1000));
+  const twoColor = settings.colorMode !== "bw";
+  const ink = fg;
+  const accent = twoColor ? (settings.accent || "#7560ff") : fg;
+  const light = bg;
+  const rotate = variation > 0 ? Math.round((r() - .5) * variation * 16) : 0;
+  const detail = Math.max(1, Math.round(complexity / 25));
+  const x = cell / 2, y = cell / 2, s = size / 2;
+  let body = "";
+  const path = (d, color = ink, sw = stroke, fill = "none") => `<path d="${d}" fill="${fill}" stroke="${color}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const circle = (cx,cy,rad,fill="none",color=ink,sw=stroke) => `<circle cx="${cx}" cy="${cy}" r="${rad}" fill="${fill}" stroke="${color}" stroke-width="${sw}"/>`;
+  const rect = (xx,yy,w,h,fill="none",color=ink,sw=stroke,rx=0) => `<rect x="${xx}" y="${yy}" width="${w}" height="${h}" rx="${rx}" fill="${fill}" stroke="${color}" stroke-width="${sw}"/>`;
 
-  for (let i = 0; i < count; i++) {
-    let x, y;
-    const row = Math.floor(i / cols), col = i % cols;
-    if (layout === "grid") {
-      x = (col + .5) * cellW + range(r, -cellW * .08, cellW * .08);
-      y = (row + .5) * cellH + range(r, -cellH * .08, cellH * .08);
-    } else if (layout === "diagonal") {
-      const step = TILE / Math.max(3, Math.ceil(Math.sqrt(count)));
-      x = (i * step * 1.35) % TILE;
-      y = (i * step * .78 + range(r, -step * .18, step * .18)) % TILE;
-    } else if (layout === "rows") {
-      x = (col + .5) * cellW + range(r, -cellW * .24, cellW * .24);
-      y = (row + .5) * cellH + range(r, -cellH * .08, cellH * .08);
-    } else if (layout === "medallion") {
-      const angle = i * 2.399963 + range(r, -.12, .12);
-      const radius = Math.sqrt((i + .5) / count) * TILE * .43;
-      x = TILE / 2 + Math.cos(angle) * radius;
-      y = TILE / 2 + Math.sin(angle) * radius;
-    } else if (layout === "bands") {
-      x = range(r, 0, TILE);
-      y = ((row + .5) / rows) * TILE + range(r, -cellH * .18, cellH * .18);
-    } else {
-      x = range(r, 0, TILE);
-      y = range(r, 0, TILE);
+  switch (motif) {
+    case "greek": {
+      // A compact meander/key motif with generous gutters between repeat units.
+      const a=cell*.16,b=cell*.84,k=cell*.31,m=cell*.69;
+      body = path(`M ${a} ${b} H ${k} V ${m} H ${m} V ${a} H ${b}`,ink,stroke*1.65)
+           + path(`M ${cell*.40} ${cell*.28} H ${cell*.72} V ${cell*.60} H ${cell*.60} V ${cell*.40} H ${cell*.40}`,accent,stroke*.9);
+      break;
     }
-    const sizeJitter = .78 + r() * (.44 + variation * .8);
-    const size = baseSize * sizeJitter;
-    const angle = range(r, -1, 1) * (8 + variation * 82);
-    const color = settings.colorMode === "bw" ? fg : (r() < .5 ? fg : secondary);
-    const alt = color === fg ? secondary : fg;
-    const motifType = variation > .48 && r() < variation * .34 ? pick(r, available) : type;
-    const markup = motifMarkup(r, motifType, x, y, size, color, alt, complexity);
-    shapes.push(markup.replace(/rotate\((-?[0-9.]+)\)/, (_, old) => `rotate(${(Number(old) + angle).toFixed(2)})`));
+    case "interlock": {
+      // Rounded, four-way flowing shape, kept inside a single repeat cell.
+      body = path(`M ${x-s*.86} ${y-s*.35} C ${x-s*.86} ${y-s*.82} ${x-s*.25} ${y-s*.82} ${x-s*.25} ${y-s*.35} C ${x-s*.25} ${y+s*.12} ${x+s*.25} ${y+s*.12} ${x+s*.25} ${y-s*.35} C ${x+s*.25} ${y-s*.82} ${x+s*.86} ${y-s*.82} ${x+s*.86} ${y-s*.35} C ${x+s*.86} ${y+s*.25} ${x+s*.45} ${y+s*.75} ${x} ${y+s*.75} C ${x-s*.45} ${y+s*.75} ${x-s*.86} ${y+s*.25} ${x-s*.86} ${y-s*.35}`,ink,stroke*1.25);
+      break;
+    }
+    case "quatrefoil": {
+      const q=s*.36;
+      body = [circle(x,y-s*.38,q,ink,ink,0),circle(x+s*.38,y,q,ink,ink,0),circle(x,y+s*.38,q,ink,ink,0),circle(x-s*.38,y,q,ink,ink,0)].join("") + circle(x,y,s*.16,light,light,0);
+      break;
+    }
+    case "wave": {
+      body = Array.from({length:detail+2},(_,i)=>{const yy=y-s*.62+i*(s*1.24/(detail+1));return path(`M ${x-s*.88} ${yy} C ${x-s*.44} ${yy-s*.28} ${x+s*.44} ${yy+s*.28} ${x+s*.88} ${yy}`,i%2?accent:ink,stroke*1.25);}).join("");
+      break;
+    }
+    case "scallop": {
+      body = Array.from({length:3+detail},(_,i)=>circle(x,y,s*(.82-i*.11),"none",i%2?accent:ink,stroke)).join("");
+      break;
+    }
+    case "diamond": {
+      body = rect(x-s*.62,y-s*.62,s*1.24,s*1.24,"none",ink,stroke,0)
+        + `<path d="M ${x} ${y-s*.62} L ${x+s*.62} ${y} L ${x} ${y+s*.62} L ${x-s*.62} ${y} Z" fill="${accent}" stroke="${accent}" stroke-width="${stroke*.6}"/>`
+        + `<path d="M ${x} ${y-s*.28} L ${x+s*.28} ${y} L ${x} ${y+s*.28} L ${x-s*.28} ${y} Z" fill="${light}"/>`;
+      break;
+    }
+    case "petal": {
+      body = Array.from({length:4},(_,i)=>`<ellipse cx="${x}" cy="${y-s*.42}" rx="${s*.23}" ry="${s*.42}" fill="${ink}" transform="rotate(${i*90} ${x} ${y})"/>`).join("") + circle(x,y,s*.17,light,light,0);
+      break;
+    }
+    case "maze": {
+      const a=cell*.18,b=cell*.82,c=cell*.34,d=cell*.66;
+      body = path(`M ${a} ${a} H ${b} V ${c} H ${c} V ${d} H ${d} V ${b} H ${a} Z`,ink,stroke*1.4)
+        + path(`M ${cell*.42} ${cell*.42} H ${cell*.58} V ${cell*.58} H ${cell*.42} Z`,accent,stroke);
+      break;
+    }
+    case "checker": {
+      const n=4, w=cell*.64/n, ox=x-cell*.32, oy=y-cell*.32;
+      body = Array.from({length:n*n},(_,i)=>{const row=Math.floor(i/n),col=i%n;return (row+col)%2===0?rect(ox+col*w,oy+row*w,w,w,ink,ink,0):"";}).join("");
+      break;
+    }
+    case "arch": {
+      body = Array.from({length:3+detail},(_,i)=>{const rr=s*(.88-i*.13);return path(`M ${x-rr} ${y+s*.52} V ${y} A ${rr} ${rr} 0 0 1 ${x+rr} ${y} V ${y+s*.52}`,i%2?accent:ink,stroke*1.2);}).join("");
+      break;
+    }
+    case "chain": {
+      body = rect(x-s*.78,y-s*.42,s*.95,s*.84,"none",ink,stroke*1.5,s*.4)
+        + rect(x-s*.17,y-s*.42,s*.95,s*.84,"none",accent,stroke*1.5,s*.4);
+      break;
+    }
+    case "rosette": {
+      body = Array.from({length:8},(_,i)=>`<ellipse cx="${x}" cy="${y-s*.37}" rx="${s*.16}" ry="${s*.38}" fill="${ink}" transform="rotate(${i*45} ${x} ${y})"/>`).join("") + circle(x,y,s*.18,light,light,0);
+      break;
+    }
+    default: body = rect(x-s*.55,y-s*.55,s*1.1,s*1.1,"none",ink,stroke,0);
   }
 
-  const repeated = [];
-  for (const shape of shapes) {
-    for (const dx of [-TILE, 0, TILE]) for (const dy of [-TILE, 0, TILE]) {
-      repeated.push(`<g transform="translate(${dx} ${dy})">${shape}</g>`);
-    }
+  // Each cell is a repeatable motif. Half-drop and brick use a two-cell repeat block.
+  const composition = settings.layout || "grid";
+  let patternWidth = cell, patternHeight = cell, units = `<g transform="rotate(${rotate} ${x} ${y})">${body}</g>`;
+  if (composition === "half-drop" || composition === "brick" || composition === "diagonal") {
+    patternWidth = cell * 2; patternHeight = cell * 2;
+    const angle2 = composition === "diagonal" ? rotate + 12 : rotate;
+    units = `<g transform="translate(0 0)"><g transform="rotate(${rotate} ${x} ${y})">${body}</g></g><g transform="translate(${cell} 0)"><g transform="rotate(${rotate} ${x} ${y})">${body}</g></g><g transform="translate(${composition === "half-drop" ? cell/2 : 0} ${cell})"><g transform="rotate(${angle2} ${x} ${y})">${body}</g></g><g transform="translate(${composition === "half-drop" ? cell*1.5 : cell} ${cell})"><g transform="rotate(${angle2} ${x} ${y})">${body}</g></g>`;
   }
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${TILE}" height="${TILE}" viewBox="0 0 ${TILE} ${TILE}"><defs><clipPath id="pattern-tile"><rect width="${TILE}" height="${TILE}"/></clipPath></defs><rect width="${TILE}" height="${TILE}" fill="${bg}"/><g clip-path="url(#pattern-tile)">${repeated.join("")}</g></svg>`;
-  const fingerprint = hashSeed([type,layout,settings.density,settings.scale,settings.complexity,settings.variation,shapes.join("|")].join("~")).toString(16);
-  return { svg, fingerprint, seed: String(seed), family, motif: type, layout, createdAt: Date.now() };
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${TILE}" height="${TILE}" viewBox="0 0 ${TILE} ${TILE}"><defs><pattern id="repeat" width="${patternWidth}" height="${patternHeight}" patternUnits="userSpaceOnUse">${units}</pattern></defs><rect width="${TILE}" height="${TILE}" fill="${bg}"/><rect width="${TILE}" height="${TILE}" fill="url(#repeat)"/></svg>`;
+  const fingerprint = hashSeed([motif,composition,cols,scale,complexity,variation,seed].join("|")).toString(16);
+  return { svg, fingerprint, seed: String(seed), family, motif, layout: composition, createdAt: Date.now() };
 }
 
 export function newSeed() {
