@@ -122,31 +122,66 @@ export function generatePattern(seed, settings, family, bg, fg) {
     organic: ["flower","leaves","waves","scallops","terrazzo"],
     decorative: ["flower","leaves","arches","starburst","chain","diamonds"]
   };
+  const available = familyStyles[family] || familyStyles.random;
   const requested = settings.motif || "auto";
-  const type = requested === "auto" ? pick(r, familyStyles[family] || familyStyles.random) : requested;
-  const density = settings.density / 100;
-  const scale = settings.scale / 100;
-  const complexity = settings.complexity;
-  const count = Math.round(12 + density * 68);
+  const type = requested === "auto" ? pick(r, available) : requested;
+  const density = Math.max(10, Math.min(100, Number(settings.density) || 50)) / 100;
+  const scale = Math.max(15, Math.min(100, Number(settings.scale) || 50)) / 100;
+  const complexity = Math.max(10, Math.min(100, Number(settings.complexity) || 50));
+  const variation = Math.max(0, Math.min(100, Number(settings.variation) || 0)) / 100;
+  const layout = settings.layout && settings.layout !== "auto" ? settings.layout : pick(r, ["tossed","grid","diagonal","rows","medallion","bands"]);
+  const count = Math.round(8 + density * 46);
   const secondary = settings.colorMode === "bw" ? bg : (settings.accent || "#7560ff");
+  const baseSize = 16 + scale * 48;
   const shapes = [];
-  const baseSize = 18 + scale * 48;
-  for (let i=0; i<count; i++) {
-    const x = range(r,0,TILE), y = range(r,0,TILE);
-    const size = baseSize * range(r,.62,1.18);
+  const cols = Math.max(2, Math.ceil(Math.sqrt(count * (TILE / 600))));
+  const rows = Math.ceil(count / cols);
+  const cellW = TILE / cols, cellH = TILE / rows;
+
+  for (let i = 0; i < count; i++) {
+    let x, y;
+    const row = Math.floor(i / cols), col = i % cols;
+    if (layout === "grid") {
+      x = (col + .5) * cellW + range(r, -cellW * .08, cellW * .08);
+      y = (row + .5) * cellH + range(r, -cellH * .08, cellH * .08);
+    } else if (layout === "diagonal") {
+      const step = TILE / Math.max(3, Math.ceil(Math.sqrt(count)));
+      x = (i * step * 1.35) % TILE;
+      y = (i * step * .78 + range(r, -step * .18, step * .18)) % TILE;
+    } else if (layout === "rows") {
+      x = (col + .5) * cellW + range(r, -cellW * .24, cellW * .24);
+      y = (row + .5) * cellH + range(r, -cellH * .08, cellH * .08);
+    } else if (layout === "medallion") {
+      const angle = i * 2.399963 + range(r, -.12, .12);
+      const radius = Math.sqrt((i + .5) / count) * TILE * .43;
+      x = TILE / 2 + Math.cos(angle) * radius;
+      y = TILE / 2 + Math.sin(angle) * radius;
+    } else if (layout === "bands") {
+      x = range(r, 0, TILE);
+      y = ((row + .5) / rows) * TILE + range(r, -cellH * .18, cellH * .18);
+    } else {
+      x = range(r, 0, TILE);
+      y = range(r, 0, TILE);
+    }
+    const sizeJitter = .78 + r() * (.44 + variation * .8);
+    const size = baseSize * sizeJitter;
+    const angle = range(r, -1, 1) * (8 + variation * 82);
     const color = settings.colorMode === "bw" ? fg : (r() < .5 ? fg : secondary);
     const alt = color === fg ? secondary : fg;
-    shapes.push(motifMarkup(r,type,x,y,size,color,alt,complexity));
+    const motifType = variation > .48 && r() < variation * .34 ? pick(r, available) : type;
+    const markup = motifMarkup(r, motifType, x, y, size, color, alt, complexity);
+    shapes.push(markup.replace(/rotate\((-?[0-9.]+)\)/, (_, old) => `rotate(${(Number(old) + angle).toFixed(2)})`));
   }
+
   const repeated = [];
   for (const shape of shapes) {
-    for (const dx of [-TILE,0,TILE]) for (const dy of [-TILE,0,TILE]) {
+    for (const dx of [-TILE, 0, TILE]) for (const dy of [-TILE, 0, TILE]) {
       repeated.push(`<g transform="translate(${dx} ${dy})">${shape}</g>`);
     }
   }
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${TILE}" height="${TILE}" viewBox="0 0 ${TILE} ${TILE}"><defs><clipPath id="tile"><rect width="${TILE}" height="${TILE}"/></clipPath></defs><rect width="${TILE}" height="${TILE}" fill="${bg}"/><g clip-path="url(#tile)">${repeated.join("")}</g></svg>`;
-  const fingerprint = hashSeed([type,settings.density,settings.scale,settings.complexity,shapes.join("|")].join("~")).toString(16);
-  return { svg, fingerprint, seed: String(seed), family, motif: type, createdAt: Date.now() };
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${TILE}" height="${TILE}" viewBox="0 0 ${TILE} ${TILE}"><defs><clipPath id="pattern-tile"><rect width="${TILE}" height="${TILE}"/></clipPath></defs><rect width="${TILE}" height="${TILE}" fill="${bg}"/><g clip-path="url(#pattern-tile)">${repeated.join("")}</g></svg>`;
+  const fingerprint = hashSeed([type,layout,settings.density,settings.scale,settings.complexity,settings.variation,shapes.join("|")].join("~")).toString(16);
+  return { svg, fingerprint, seed: String(seed), family, motif: type, layout, createdAt: Date.now() };
 }
 
 export function newSeed() {
