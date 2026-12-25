@@ -60,14 +60,18 @@ function makeContinuousTile(rng, style, scale, thickness) {
   const endX = (rows - 1) % 2 === 0 ? x1 : x0;
   const endY = (rows - 0.5) * step;
   d += " L " + p(endX, endY);
+  // Join the last run back to the first at the tile boundary: one closed,
+  // continuous contour that repeats without an open endpoint.
+  d += " L " + p(x0, startY) + " Z";
   return { d, rows, step };
 }
 
-function svgDocument(bg, fg, d, sw) {
+function svgDocument(bg, fg, d, sw, scale) {
   return '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480" viewBox="0 0 480 480">' +
     '<rect width="480" height="480" fill="' + bg + '"/>' +
+    '<g transform="translate(240 240) scale(' + (1 / scale) + ') translate(-240 -240)">' +
     '<path d="' + d + '" fill="none" stroke="' + fg + '" stroke-width="' + sw +
-    '" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    '" stroke-linecap="round" stroke-linejoin="round"/></g></svg>';
 }
 
 export function generatePattern(seed, settings, family, bg, fg) {
@@ -85,11 +89,8 @@ export function generatePattern(seed, settings, family, bg, fg) {
   const thickness = clamp(1.5 + (clamp(Number(settings.thickness) || 50, 10, 100) * 0.075), 2.2, 9);
   const adjusted = makeContinuousTile(rng, style, scale, thickness);
   // Pattern scale controls spacing, not independent motif duplication.
-  const scaledD = scale === 1 ? adjusted.d :
-    adjusted.d.replace(/([MLC])\s*(-?[\d.]+)\s+(-?[\d.]+)/g, (_, cmd, x, y) =>
-      cmd + " " + p(240 + (Number(x) - 240) / scale, 240 + (Number(y) - 240) / scale));
   const safeBg = escapeColor(bg), safeFg = escapeColor(fg);
-  const svg = svgDocument(safeBg, safeFg, scaledD, thickness);
+  const svg = svgDocument(safeBg, safeFg, adjusted.d, thickness, scale);
   const fingerprint = hashSeed([style, adjusted.rows, scale, thickness, seed].join("|")).toString(16);
   return { svg, fingerprint, seed: String(seed), family, motif: style, layout: settings.layout || "grid", createdAt: Date.now() };
 }
