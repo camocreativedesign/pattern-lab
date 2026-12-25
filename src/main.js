@@ -38,6 +38,7 @@ function settings() {
     scale: +$("scale").value,
     variation: +$("variation").value,
     motif: $("motifSelect").value,
+    layout: $("layoutSelect").value,
     colorMode,
     accent: "#7560ff"
   };
@@ -150,6 +151,7 @@ document.querySelectorAll("[data-colors]").forEach(b => b.addEventListener("clic
   b.classList.add("selected"); colorMode = b.dataset.colors; generate();
 }));
 $("motifSelect").addEventListener("change", generate);
+$("layoutSelect").addEventListener("change", generate);
 $("generateBtn").onclick = generate;
 $("randomSeed").onclick = () => { $("seedInput").value = newSeed(); generate(); };
 $("exportBtn").onclick = exportPattern;
