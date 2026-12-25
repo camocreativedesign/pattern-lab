@@ -1,5 +1,4 @@
-
-name: Build Pattern Lab
+name: Build Pattern Lab (Windows MSI)
 
 on:
   workflow_dispatch:
@@ -19,23 +18,24 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: npm
 
       - uses: dtolnay/rust-toolchain@stable
 
       - name: Install dependencies
         run: npm install
 
-      - name: Build application
+      - name: Build Windows MSI installer
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          args: --bundles nsis
+          args: --bundles msi
 
-      - name: Upload Windows installer
+      - name: Upload Windows MSI
         uses: actions/upload-artifact@v4
         with:
-          name: Pattern-Lab-Windows
-          path: src-tauri/target/release/bundle/nsis/*.exe
+          name: Pattern-Lab-Windows-MSI
+          path: src-tauri/target/release/bundle/msi/*.msi
           if-no-files-found: error
           retention-days: 14
