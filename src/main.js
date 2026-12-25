@@ -74,14 +74,14 @@ function setStatus(message, error = false) {
   $("statusText").style.color = error ? "#ff8d8d" : "";
   $("footerStatus").style.color = error ? "#ff8d8d" : "";
 }
-function generate() {
+function generate(forceNewSeed = false) {
   const button = $("generateBtn");
   button.disabled = true;
   button.textContent = "Generating…";
   try {
     const avoid = $("avoidSimilar").checked;
     const history = readHistory();
-    let seed = $("seedInput").value.trim() || newSeed();
+    let seed = forceNewSeed ? newSeed() : ($("seedInput").value.trim() || newSeed());
     let result, attempts = 0;
     do {
       result = generatePattern(seed, settings(), family, $("bgColor").value, $("fgColor").value);
@@ -107,12 +107,28 @@ function generate() {
   }
 }
 function download(name, blob) {
-  const url = URL.createObjectURL(blob), a = document.createElement("a");
-  a.href = url; a.download = name; a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  // WebView-based desktop shells are more reliable when the download link is
+  // attached to the document before it is activated.
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.style.display = "none";
+  document.body.appendChild(a);
+  try {
+    a.click();
+    setStatus(`Export started: ${name}`);
+  } catch (error) {
+    console.error("Download activation failed:", error);
+    setStatus("Export failed: " + (error?.message || "download could not start"), true);
+  } finally {
+    a.remove();
+    // Keep the object URL alive long enough for the WebView download manager.
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
 }
 function exportPattern() {
-  if (!current) generate();
+  if (!current) generate(true);
   if (!current) return;
   const format = $("exportFormat").value;
   const safeSeed = String(current.seed).replace(/[^a-z0-9_-]/gi,"-");
@@ -144,15 +160,15 @@ document.querySelectorAll("[data-family]").forEach(b => b.addEventListener("clic
   document.querySelectorAll("[data-family]").forEach(x=>x.classList.remove("active"));
   b.classList.add("active"); family = b.dataset.family;
   if ($("motifSelect").value !== "auto") $("motifSelect").value = "auto";
-  generate();
+  generate(true);
 }));
 document.querySelectorAll("[data-colors]").forEach(b => b.addEventListener("click", () => {
   document.querySelectorAll("[data-colors]").forEach(x=>x.classList.remove("selected"));
-  b.classList.add("selected"); colorMode = b.dataset.colors; generate();
+  b.classList.add("selected"); colorMode = b.dataset.colors; generate(true);
 }));
-$("motifSelect").addEventListener("change", generate);
+$("motifSelect").addEventListener("change", () => generate(true));
 $("layoutSelect").addEventListener("change", generate);
-$("generateBtn").onclick = generate;
+$("generateBtn").addEventListener("click", () => generate(true));
 $("randomSeed").onclick = () => { $("seedInput").value = newSeed(); generate(); };
 $("exportBtn").onclick = exportPattern;
 $("zoomIn").onclick = () => { zoom = Math.min(2, zoom+.1); renderPreview(); };
@@ -165,6 +181,6 @@ $("clearHistory").onclick = () => {
     renderHistory();
   }
 };
-["complexity","density","scale","variation","bgColor","fgColor"].forEach(id => $(id).addEventListener("change", generate));
+["complexity","density","scale","variation","bgColor","fgColor"].forEach(id => $(id).addEventListener("change", () => generate(true)));
 generate();
 renderHistory();
