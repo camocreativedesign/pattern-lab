@@ -1,70 +1,25 @@
-import "./style.css";
-import { generatePattern, newSeed } from "./pattern.js";
-import { save } from "@tauri-apps/plugin-dialog";
-import { writeFile } from "@tauri-apps/plugin-fs";
-
-const $ = id => document.getElementById(id);
-let current=null, family="random", colorMode="bw", zoom=1, tileMode=true, memoryHistory=[];
-const HISTORY_KEY="pattern-lab-history-v4", HISTORY_LIMIT=12;
-function readHistory(){try{const v=JSON.parse(localStorage.getItem(HISTORY_KEY)||"[]");return Array.isArray(v)?v.filter(x=>x&&typeof x.svg==="string"):memoryHistory;}catch{return memoryHistory;}}
-function writeHistory(items){memoryHistory=items.slice(0,HISTORY_LIMIT);try{localStorage.setItem(HISTORY_KEY,JSON.stringify(memoryHistory));}catch{memoryHistory=memoryHistory.slice(0,4);}}
-function settings(){return {colorMode,accent:"#7560ff"};}
-function tileDimensions(svg){const m=svg.match(/<svg[^>]*width="(\d+)"[^>]*height="(\d+)"/);return m?{w:+m[1],h:+m[2]}:{w:300,h:300};}
-function renderPreview(){
- if(!current)return;
- const stage=$("patternPreview"),d=tileDimensions(current.svg);
- stage.style.backgroundImage=`url("data:image/svg+xml,${encodeURIComponent(current.svg)}")`;
- stage.style.backgroundSize=tileMode?`${Math.round(d.w*zoom*.42)}px ${Math.round(d.h*zoom*.42)}px`:"100% 100%";
- stage.style.backgroundRepeat=tileMode?"repeat":"no-repeat";
- stage.classList.toggle("single",!tileMode);
- $("zoomLabel").textContent=`${Math.round(zoom*100)}%`;
-}
-function setStatus(msg,error=false){$("statusText").textContent=msg;$("footerStatus").textContent=msg;$("statusText").style.color=error?"#ff8d8d":"";$("footerStatus").style.color=error?"#ff8d8d":"";}
-function renderHistory(){
- const grid=$("historyGrid"),items=readHistory();grid.innerHTML="";
- if(!items.length){grid.innerHTML='<p class="empty">Your generated patterns will appear here.</p>';return;}
- items.forEach(item=>{const b=document.createElement("button");b.className="history-item";b.title=`${item.motif} · ${item.seed}`;b.style.backgroundImage=`url("data:image/svg+xml,${encodeURIComponent(item.svg)}")`;b.onclick=()=>{current=item;$("seedInput").value=item.seed;renderPreview();$("seedStatus").textContent=`${item.motif} · Seed: ${item.seed}`;setStatus("Loaded saved pattern");};grid.appendChild(b);});
-}
-function generate(forceNew=true){
- const button=$("generateBtn");button.disabled=true;button.textContent="Generating 10…";
- try{
-  const history=readHistory(),seed=forceNew?newSeed():($("seedInput").value.trim()||newSeed());
-  const batch=Array.from({length:10},(_,i)=>generatePattern(seed,settings(),family,$("bgColor").value,$("fgColor").value,i));
-  current=batch[0];$("seedInput").value=seed;
-  writeHistory([...batch,...history.filter(x=>!batch.some(b=>b.fingerprint===x.fingerprint))].slice(0,HISTORY_LIMIT));
-  renderPreview();renderHistory();$("seedStatus").textContent="10 variations · Seed: "+seed;setStatus("10 patterns generated");
- }catch(e){console.error(e);setStatus("Generation failed: "+(e.message||e),true);}
- finally{button.disabled=false;button.textContent="✦ Generate 10 patterns";}
-}
-async function saveExport(blob,filename,extensions){
- try{
-  const path=await save({title:"Export pattern",defaultPath:filename,filters:[{name:extensions[0].name,extensions:extensions.map(x=>x.ext)}]});
-  if(!path){setStatus("Export cancelled");return;}
-  await writeFile(path,new Uint8Array(await blob.arrayBuffer()));
-  setStatus(`Saved: ${path.split(/[\\\\/]/).pop()}`);
- }catch(e){console.error("Save failed",e);setStatus(`Export failed: ${e.message||e}`,true);}
-}
-function exportPattern(){
- if(!current){setStatus("Generate a pattern before exporting",true);return;}
- const d=tileDimensions(current.svg),safe=String(current.seed).replace(/[^a-z0-9_-]/gi,"-"),one=$("includeTile").checked;
- const svg=one?current.svg:makeRepeatSheet(current.svg,d.w,d.h);
- const base=`pattern-${current.motif}-${safe}`;
- if($("exportFormat").value==="svg"){saveExport(new Blob([svg],{type:"image/svg+xml;charset=utf-8"}),base+".svg",[{name:"SVG vector",ext:"svg"}]);return;}
- const img=new Image(),url=URL.createObjectURL(new Blob([svg],{type:"image/svg+xml"}));
- img.onload=()=>{const canvas=document.createElement("canvas");canvas.width=2400;canvas.height=2400;const ctx=canvas.getContext("2d");if(!ctx){URL.revokeObjectURL(url);setStatus("PNG export failed: canvas unavailable",true);return;}ctx.drawImage(img,0,0,2400,2400);canvas.toBlob(blob=>{URL.revokeObjectURL(url);if(blob)saveExport(blob,base+".png",[{name:"PNG image",ext:"png"}]);else setStatus("PNG export failed",true);},"image/png");};
- img.onerror=()=>{URL.revokeObjectURL(url);setStatus("PNG export failed",true);};img.src=url;
-}
-function makeRepeatSheet(svg,w,h){
- const count=4,patternId="repeatExport";return `<svg xmlns="http://www.w3.org/2000/svg" width="${w*count}" height="${h*count}" viewBox="0 0 ${w*count} ${h*count}"><defs><pattern id="${patternId}" width="${w}" height="${h}" patternUnits="userSpaceOnUse">${svg.replace(/^[\s\S]*?<svg[^>]*>/,"").replace(/<\/svg>\s*$/,"")}</pattern></defs><rect width="100%" height="100%" fill="url(#${patternId})"/></svg>`;
-}
-
-document.querySelectorAll("[data-colors]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-colors]").forEach(x=>x.classList.remove("selected"));b.classList.add("selected");colorMode=b.dataset.colors;generate(true);}));
-
-$("generateBtn").addEventListener("click",()=>generate(true));$("randomSeed").onclick=()=>{ $("seedInput").value=newSeed();generate(false);};
-$("exportBtn").onclick=exportPattern;
-
-["bgColor","fgColor"].forEach(id=>$(id).addEventListener("input",()=>generate(true)));
-$("zoomIn").onclick=()=>{zoom=Math.min(2,zoom+.1);renderPreview();};$("zoomOut").onclick=()=>{zoom=Math.max(.3,zoom-.1);renderPreview();};
-$("tileToggle").onclick=()=>{tileMode=!tileMode;$("tileToggle").classList.toggle("active",tileMode);$("tileToggle").textContent=tileMode?"Tile preview":"Single tile";renderPreview();};
-$("clearHistory").onclick=()=>{if(confirm("Clear generated pattern history on this device?")){memoryHistory=[];try{localStorage.removeItem(HISTORY_KEY);}catch{}renderHistory();}};
-generate(true);renderHistory();
+import './style.css';
+import JSZip from 'jszip';
+const $=id=>document.getElementById(id);let buffer=null,ctx=null,source=null,markers=[],zoom=1,offset=0,drag=-1,raf=0;
+const canvas=$('wave'),g=canvas.getContext('2d'),dur=()=>buffer?.duration||0,fmt=s=>{s=Math.max(0,s||0);return String(Math.floor(s/60)).padStart(2,'0')+':'+(s%60).toFixed(3).padStart(6,'0')};
+const bounds=()=>[offset,offset+dur()/zoom],xAt=t=>(t-bounds()[0])/(bounds()[1]-bounds()[0])*canvas.width,tAt=x=>bounds()[0]+x/canvas.width*(bounds()[1]-bounds()[0]);
+const slices=()=>{let p=[0,...markers,dur()];return p.slice(0,-1).map((start,i)=>({start,end:p[i+1]})).filter(s=>s.end-s.start>.008)};
+function draw(){g.fillStyle='#101115';g.fillRect(0,0,canvas.width,canvas.height);if(!buffer){$('emptyWave').style.display='grid';return}$('emptyWave').style.display='none';let [a,b]=bounds(),data=buffer.getChannelData(0),per=(b-a)*buffer.sampleRate/canvas.width;g.strokeStyle='#a7c45a';g.beginPath();for(let x=0;x<canvas.width;x++){let i=Math.floor((a+x*per)*buffer.sampleRate),n=Math.max(1,Math.floor(per)),lo=1,hi=-1;for(let j=0;j<n;j+=4){let v=data[Math.min(data.length-1,i+j)]||0;lo=Math.min(lo,v);hi=Math.max(hi,v)}g.moveTo(x,(1-hi)*canvas.height/2);g.lineTo(x,(1-lo)*canvas.height/2)}g.stroke();markers.forEach(m=>{let x=xAt(m);g.fillStyle='#d7ff54';g.fillRect(x-1,0,2,canvas.height);g.beginPath();g.moveTo(x-6,0);g.lineTo(x+6,0);g.lineTo(x,10);g.fill()});$('markerCount').textContent=slices().length+' slices';$('exportSlices').textContent=slices().length;$('export').disabled=!buffer||!markers.length;$('playSelection').disabled=!buffer||!slices().length;$('undoMarker').disabled=!markers.length;$('clearMarkers').disabled=!markers.length}
+function add(t){if(!buffer)return;markers.push(Math.max(.005,Math.min(dur()-.005,t)));markers=[...new Set(markers)].sort((a,b)=>a-b);draw()}
+async function load(file){if(!file)return;try{ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();buffer=await ctx.decodeAudioData(await file.arrayBuffer());markers=[];zoom=1;offset=0;$('fileName').textContent=file.name;$('fileMeta').textContent=fmt(dur())+' · '+buffer.numberOfChannels+' channels · '+(buffer.sampleRate/1000).toFixed(1)+' kHz';$('fileStatus').textContent='Audio loaded';['playAll','autoChop','stop','zoom','zoomIn','zoomOut','addMarker'].forEach(id=>$(id).disabled=false);draw();$('timeReadout').textContent=fmt(0)+' / '+fmt(dur())}catch(e){alert('Cannot decode this file. Try WAV or MP3. '+e.message)}}
+$('audioFile').onchange=e=>load(e.target.files[0]);document.addEventListener('dragover',e=>e.preventDefault());document.addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer.files[0])load(e.dataTransfer.files[0])});
+function stop(){if(source){try{source.stop()}catch{}source=null}cancelAnimationFrame(raf)}
+function play(start,end){if(!buffer)return;stop();ctx.resume();let s=ctx.createBufferSource(),at=ctx.currentTime;s.buffer=buffer;s.connect(ctx.destination);source=s;s.start(0,start,end-start);const tick=()=>{let t=Math.min(end,start+ctx.currentTime-at);$('timeReadout').textContent=fmt(t)+' / '+fmt(dur());if(t<end&&source)raf=requestAnimationFrame(tick)};tick();s.onended=()=>{source=null;cancelAnimationFrame(raf)}}
+$('playAll').onclick=()=>play(0,dur());$('playSelection').onclick=()=>{let s=slices()[0];if(s)play(s.start,s.end)};$('stop').onclick=stop;
+$('addMarker').onclick=()=>add(tAt(canvas.width/2));$('undoMarker').onclick=()=>{markers.pop();draw()};$('clearMarkers').onclick=()=>{markers=[];draw()};
+canvas.ondblclick=e=>{let r=canvas.getBoundingClientRect();add(tAt((e.clientX-r.left)/r.width*canvas.width))};
+canvas.onpointerdown=e=>{let r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*canvas.width;drag=markers.findIndex(m=>Math.abs(x-xAt(m))<14);if(drag>=0)canvas.setPointerCapture(e.pointerId)};
+canvas.onpointermove=e=>{if(drag<0)return;let r=canvas.getBoundingClientRect();markers[drag]=Math.max(.005,Math.min(dur()-.005,tAt((e.clientX-r.left)/r.width*canvas.width)));markers.sort((a,b)=>a-b);drag=Math.min(drag,markers.length-1);draw()};canvas.onpointerup=()=>drag=-1;canvas.onpointercancel=()=>drag=-1;
+function setZoom(z){zoom=Math.max(1,Math.min(8,z));offset=0;$('zoom').value=zoom;$('zoomVal').textContent=zoom+'×';draw()}$('zoom').oninput=e=>setZoom(+e.target.value);$('zoomIn').onclick=()=>setZoom(zoom+.5);$('zoomOut').onclick=()=>setZoom(zoom-.5);
+$('method').onchange=()=>{let m=$('method').value;for(let [id,on] of [['sensitivityWrap',['transient','silence'].includes(m)],['countWrap',m==='equal'],['bpmWrap',m==='bpm'],['divisionWrap',m==='bpm']])$(id).classList.toggle('hidden',!on)};$('sensitivity').oninput=e=>$('sensitivityVal').value=e.target.value;
+function transient(){let d=buffer.getChannelData(0),sr=buffer.sampleRate,hop=512,win=1024,E=[];for(let i=0;i<d.length-win;i+=hop){let q=0;for(let j=0;j<win;j+=4)q+=(d[i+j]||0)**2;E.push(Math.sqrt(q/(win/4)))}let sorted=[...E].sort((a,b)=>a-b),sens=+$('sensitivity').value,th=sorted[Math.floor(sorted.length*(.45+sens*.045))]||.05,out=[],last=-999;for(let i=2;i<E.length-2;i++)if(E[i]>th&&E[i]>E[i-1]*1.15&&E[i]>=E[i+1]&&i-last>Math.max(4,sr/hop*.07)){out.push(i*hop/sr);last=i}return out}
+function silence(){let d=buffer.getChannelData(0),sr=buffer.sampleRate,hop=256,th=.003*(11-+$('sensitivity').value),out=[],quiet=0,active=false;for(let i=0;i<d.length;i+=hop){let peak=0;for(let j=i;j<Math.min(i+hop,d.length);j+=4)peak=Math.max(peak,Math.abs(d[j]));if(peak<th){quiet+=hop/sr;if(active&&quiet>.12){out.push(Math.max(0,i/sr-quiet));active=false}}else{quiet=0;if(!active&&i>0){out.push(i/sr);active=true}}}return out}
+$('autoChop').onclick=()=>{let m=$('method').value,p=[];if(m==='transient')p=transient();if(m==='silence')p=silence();if(m==='equal'){let n=Math.max(2,Math.min(128,+$('sliceCount').value||16));for(let i=1;i<n;i++)p.push(dur()*i/n)}if(m==='bpm'){let beat=60/(+$('bpm').value||90)*(+$('division').value)*4;for(let t=beat;t<dur();t+=beat)p.push(t)}markers=p.filter(t=>t>.02&&t<dur()-.02);markers=[...new Set(markers)].sort((a,b)=>a-b);draw();$('fileStatus').textContent=markers.length+' slice markers'};
+function wav(start,end){let sr=buffer.sampleRate,ch=buffer.numberOfChannels,n=Math.max(1,Math.floor((end-start)*sr)),size=44+n*ch*2,ab=new ArrayBuffer(size),v=new DataView(ab),str=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};str(0,'RIFF');v.setUint32(4,size-8,true);str(8,'WAVE');str(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,ch,true);v.setUint32(24,sr,true);v.setUint32(28,sr*ch*2,true);v.setUint16(32,ch*2,true);v.setUint16(34,16,true);str(36,'data');v.setUint32(40,size-44,true);let data=Array.from({length:ch},(_,c)=>buffer.getChannelData(c)),o=44;for(let i=0;i<n;i++)for(let c=0;c<ch;c++){let x=Math.max(-1,Math.min(1,data[c][Math.floor(start*sr)+i]||0));v.setInt16(o,x<0?x*32768:x*32767,true);o+=2}return ab}
+$('export').onclick=async()=>{let ss=slices(),zip=new JSZip(),folder=zip.folder('Sample_Chops'),btn=$('export');btn.disabled=true;btn.textContent='Preparing…';try{ss.forEach((s,i)=>folder.file('Chop_'+String(i+1).padStart(3,'0')+'.wav',wav(s.start,s.end)));let blob=await zip.generateAsync({type:'blob'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Sample_Chops.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);$('fileStatus').textContent=ss.length+' WAV chops exported'}catch(e){alert(e.message)}finally{btn.textContent='↓ Export all chops';draw()}};
+$('method').dispatchEvent(new Event('change'));draw();
