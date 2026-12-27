@@ -1,18 +1,15 @@
 [package]
-name = "pattern-lab"
-version = "0.1.0"
-description = "Procedural seamless vector pattern generator"
-authors = ["Pattern Lab"]
+name = "sample-chopper"
+version = "1.0.0"
+description = "Audio sample chopper for beatmakers"
+authors = ["Sample Chopper"]
 edition = "2021"
-
 [lib]
-name = "pattern_lab_lib"
+name = "sample_chopper_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
-
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
-
 [dependencies]
- tauri-plugin-dialog = "2"
- tauri-plugin-fs = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
 tauri = { version = "2", features = [] }
