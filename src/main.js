@@ -90,4 +90,4 @@ async function exportChops(ss,btn,label){if(!ss.length){$('fileStatus').textCont
 $('export').onclick=()=>exportChops(slices(),$('export'),'↓ Export all chops');
 $('exportSelectedColors').onclick=()=>exportChops(selectedColorSlices(),$('exportSelectedColors'),'↓ Export selected colours');
 document.addEventListener('keydown',e=>{if(e.repeat||e.ctrlKey||e.altKey||e.metaKey)return;const tag=e.target?.tagName;if(['INPUT','TEXTAREA','SELECT'].includes(tag)||e.target?.isContentEditable)return;const k=e.key.toUpperCase();if(LETTERS.includes(k)&&buffer){e.preventDefault();selectedLetter=k;if(slices().some(s=>s.letter===k))triggerChop(k);else addAtPlayhead(k);renderPalette();renderKeyboard();draw()}});
-$('method').dispatchEvent(new Event('change'));draw();renderPalette();renderKeyboard();
+$('method').dispatchEvent(new Event('change'));draw();renderPalette();renderKeyboard();renderExportColors();
