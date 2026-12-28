@@ -47,3 +47,9 @@ body{background:#111214}.app{max-width:1800px;padding:0 32px}.top{height:62px}.i
  .toolcard{padding:7px 10px}
  .exportbar{min-height:70px;padding:7px 12px}
 }
+
+/* Individual slice colours and dedicated marker-label rail */
+.wavewrap{height:185px}
+.sample-key{background:color-mix(in srgb,var(--key-color) 17%,#202126)!important;border-color:color-mix(in srgb,var(--key-color) 75%,#303238)!important;color:var(--key-color)!important}
+.sample-key.mapped{background:color-mix(in srgb,var(--key-color) 34%,#202126)!important;border-color:var(--key-color)!important;color:#fff!important}
+.sample-key.selected{background:var(--key-color)!important;border-color:var(--key-color)!important;color:#111!important}
