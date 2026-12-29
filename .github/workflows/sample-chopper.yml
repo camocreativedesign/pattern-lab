@@ -28,4 +28,4 @@ jobs:
           name: Sample-Chopper-Windows
           path: src-tauri/target/release/bundle/msi/*.msi
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 3
